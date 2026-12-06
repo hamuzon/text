@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube Shorts Markdown リンク生成</title>
+  <meta name="description" content="YouTube ShortsのURLまたは動画IDをMarkdown形式の共有リンクに変換します。">
+  <meta name="keywords" content="YouTube Shorts, Markdown, リンク生成, 動画ID">
+  <meta name="author" content="hamusata / hamuzon">
+  <link rel="canonical" href="https://text.hamusata.f5.si/yt/shorts/">
+  <meta property="og:title" content="YouTube Shorts Markdown リンク生成">
+  <meta property="og:description" content="YouTube ShortsのURLまたは動画IDをMarkdown形式の共有リンクに変換します。">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://hamusata.f5.si/favicon.ico">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" href="https://hamusata.f5.si/favicon.ico" type="image/x-icon">
+  <link href="https://fonts.googleapis.com/css2?family=Potta+One&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; min-height: 100%; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 1rem;
+      font-family: "Potta One", Arial, sans-serif;
+      background: #fdf6e3;
+      color: #3b2f2f;
+    }
+
+    .content {
+      width: 100%;
+      max-width: 600px;
+      margin-bottom: 1.5rem;
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      text-align: center;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.3);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+    }
+
+    h1 { font-size: 1.8rem; }
+    p { font-size: 1rem; }
+
+    input,
+    textarea,
+    button {
+      width: 100%;
+      padding: 0.7rem;
+      border: 1px solid rgba(59, 47, 47, 0.3);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.3);
+      color: #3b2f2f;
+      font: inherit;
+      -webkit-backdrop-filter: blur(5px);
+      backdrop-filter: blur(5px);
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: bold;
+      transition: background 0.2s;
+    }
+
+    button:hover { background: rgba(255, 255, 255, 0.5); }
+    textarea { min-height: 4.5rem; resize: vertical; }
+
+    .button-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .button-group button { flex: 1; }
+
+    #error {
+      min-height: 1.25rem;
+      color: #b00020;
+      font-size: 0.9rem;
+    }
+
+    footer { font-size: 0.9rem; text-align: center; }
+    footer a { color: #3b2f2f; }
+
+    @media (max-width: 768px) {
+      h1 { font-size: 1.5rem; }
+      p { font-size: 0.9rem; }
+      .button-group { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <main class="content">
+    <h1>YouTube Shorts Markdown リンク生成</h1>
+    <p>YouTube ShortsのURLまたは動画IDからMarkdown形式のリンクを生成します。</p>
+
+    <input id="linkText" type="text" placeholder="リンク文字列を入力 / Enter link text">
+    <input id="inputUrl" type="text" placeholder="YouTube Shorts URLまたは動画ID">
+
+    <div class="button-group">
+      <button id="convertBtn" type="button">Markdownに変換 / Convert</button>
+      <button id="copyBtn" type="button">コピー / Copy</button>
+    </div>
+
+    <textarea id="outputMarkdown" readonly placeholder="Markdown形式で表示 / Markdown output"></textarea>
+    <div id="error" role="alert"></div>
+  </main>
+
+  <footer id="footer-author"></footer>
+
+  <script>
+    const linkText = document.getElementById("linkText");
+    const inputUrl = document.getElementById("inputUrl");
+    const output = document.getElementById("outputMarkdown");
+    const error = document.getElementById("error");
+    const convertBtn = document.getElementById("convertBtn");
+    const copyBtn = document.getElementById("copyBtn");
+
+    function getShortsVideoId(value) {
+      const trimmed = value.trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+
+      try {
+        const url = new URL(trimmed);
+        const host = url.hostname.toLowerCase();
+
+        if (host === "youtu.be" || host.endsWith(".youtu.be")) {
+          const id = url.pathname.split("/").filter(Boolean)[0] || "";
+          return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+        }
+
+        if (
+          host === "youtube.com" ||
+          host.endsWith(".youtube.com") ||
+          /(^|\.)youtube\.[a-z]{2,}(?:\.[a-z]{2})?$/i.test(host)
+        ) {
+          if (url.pathname.startsWith("/shorts/")) {
+            const id = url.pathname.split("/").filter(Boolean)[1] || "";
+            return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+          }
+
+          if (url.pathname === "/watch") {
+            const id = url.searchParams.get("v") || "";
+            return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+          }
+        }
+      } catch {
+        return null;
+      }
+
+      return null;
+    }
+
+    convertBtn.addEventListener("click", () => {
+      error.textContent = "";
+      const text = linkText.value.trim() || "ショート動画";
+      const videoId = getShortsVideoId(inputUrl.value);
+
+      if (!videoId) {
+        output.value = "";
+        error.textContent = "無効なYouTube Shorts URLまたは動画ID";
+        inputUrl.focus();
+        return;
+      }
+
+      output.value = `[${text}](https://www.youtube.com/shorts/${videoId})`;
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      if (!output.value) {
+        convertBtn.click();
+      }
+      if (!output.value) return;
+
+      try {
+        await navigator.clipboard.writeText(output.value);
+        const originalText = copyBtn.textContent;
+        copyBtn.textContent = "コピー完了!";
+        setTimeout(() => {
+          copyBtn.textContent = originalText;
+        }, 2000);
+      } catch {
+        error.textContent = "コピーに失敗しました";
+      }
+    });
+
+    const queryParams = new URLSearchParams(location.search);
+    const queryText = queryParams.get("text");
+    if (queryText !== null) linkText.value = queryText;
+
+    const queryVideoId = queryParams.get("v");
+    if (queryVideoId && /^[a-zA-Z0-9_-]{11}$/.test(queryVideoId)) {
+      inputUrl.value = queryVideoId;
+      convertBtn.click();
+    }
+
+    const footer = document.getElementById("footer-author");
+    const baseYear = 2025;
+    const currentYear = new Date().getFullYear();
+    const yearText = currentYear > baseYear ? `${baseYear}~${currentYear}` : `${baseYear}`;
+    const hostname = location.hostname;
+
+    if (hostname.includes("hamuzon.github.io")) {
+      footer.innerHTML = `&copy; ${yearText} <a href="https://hamuzon.github.io" target="_blank" rel="noopener noreferrer">@hamuzon</a>`;
+    } else if (hostname.includes("hamusata.f5.si")) {
+      footer.innerHTML = `&copy; ${yearText} <a href="https://hamusata.f5.si" target="_blank" rel="noopener noreferrer">@hamusata</a>`;
+    } else {
+      footer.innerHTML = `&copy; ${yearText} YouTube Shorts Markdown Link`;
+    }
+  </script>
+</body>
+</html>
