@@ -7,13 +7,15 @@
   <meta name="description" content="YouTubeのURL（通常、ショート、Music）をMarkdown形式の短縮リンクに変換するツールです。時間指定パラメータの保持も可能です。">
   <meta name="keywords" content="YouTube, Markdown, リンク生成, 短縮URL, youtu.be, ツール">
   <meta name="author" content="hamusata / hamuzon">
-  <link rel="canonical" href="https://text.hamusata.f5.si/yt/">
+  <link rel="canonical" href="https://yt.hamusata.f5.si/text/">
   <meta property="og:title" content="YouTube 共有リンク Markdown 出力 / YouTube Markdown Link">
   <meta property="og:description" content="YouTube URLをMarkdown形式の短縮リンクに素早く変換。">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="https://hamusata.f5.si/favicon.ico">
+  <meta property="og:url" content="https://yt.hamusata.f5.si/text/">
+  <meta property="og:site_name" content="YouTube Markdown Link">
   <meta name="twitter:card" content="summary">
-  <link rel="icon" href="https://hamusata.f5.si/favicon.ico" type="image/x-icon">
+  <meta name="twitter:title" content="YouTube 共有リンク Markdown 出力">
+  <meta name="twitter:description" content="YouTube URLからMarkdown形式の共有リンクを生成できるツールです。">
   <link href="https://fonts.googleapis.com/css2?family=Potta+One&display=swap" rel="stylesheet">
   <style>
     * { margin:0; padding:0; box-sizing:border-box; }
@@ -85,6 +87,7 @@
 
   <input id="linkText" type="text" placeholder="リンク文字列を入力 / Enter link text">
   <input id="inputUrl" type="text" placeholder="YouTube URLを入力 / Enter YouTube URL">
+  <input id="timeInput" type="text" placeholder="再生開始時間 (例: 30 / t=30)">
 
   <div class="option-group">
     <input type="checkbox" id="timeOption" checked>
@@ -122,6 +125,11 @@
   // YouTube短縮リンク生成
   function getMinimalYouTubeLink(url, keepTime){
     try{
+      const thumbMatch = url.match(/(?:img\.youtube\.com|i\d?\.ytimg\.com)\/vi\/([a-zA-Z0-9_-]{11})/);
+      if (thumbMatch && thumbMatch[1]) {
+        return `https://youtu.be/${thumbMatch[1]}`;
+      }
+
       const u = new URL(url);
       let videoId = null;
       let timeParam = '';
@@ -138,6 +146,7 @@
       } else if(u.hostname.includes('youtube.com')){
         if(u.pathname==='/watch') videoId = u.searchParams.get('v');
         else if(u.pathname.startsWith('/shorts/')) videoId = u.pathname.split('/')[2];
+        else if(u.pathname.startsWith('/live/')) videoId = u.pathname.split('/')[2];
       }
 
       if(!videoId) return null;
@@ -154,23 +163,53 @@
   const convertBtn = document.getElementById('convertBtn');
   const copyBtn = document.getElementById('copyBtn');
   const timeOption = document.getElementById('timeOption');
+  const timeInput = document.getElementById('timeInput');
+
+  function normalizeTime(value){
+    return value.trim().replace(/^t=/i, '').trim();
+  }
 
   convertBtn.addEventListener('click', ()=>{
     const text = linkText.value.trim() || 'リンク';
-    const link = getMinimalYouTubeLink(inputUrl.value.trim(), timeOption.checked);
+    const manualTime = normalizeTime(timeInput.value);
+    let link = getMinimalYouTubeLink(inputUrl.value.trim(), timeOption.checked);
     if(!link){
       output.value = '無効なURL / Invalid URL';
     } else {
+      if(manualTime){
+        link = link.includes('?') ? link.replace(/(\?t=).*$/, '$1' + encodeURIComponent(manualTime)) : link + '?t=' + encodeURIComponent(manualTime);
+      }
       output.value = `[${text}](${link})`;
     }
   });
 
-  copyBtn.addEventListener('click', ()=>{
-    output.select();
-    output.setSelectionRange(0, 99999);
-    document.execCommand('copy');
-    alert('Markdown copied!');
+  copyBtn.addEventListener('click', async ()=>{
+    if (!output.value || output.value.startsWith('無効なURL')) return;
+    try {
+      await navigator.clipboard.writeText(output.value);
+      const originalText = copyBtn.textContent;
+      copyBtn.textContent = 'コピー完了!';
+      setTimeout(() => {
+        copyBtn.textContent = originalText;
+      }, 2000);
+    } catch (err) {
+      alert('コピーに失敗しました。');
+    }
   });
+
+  const queryParams = new URLSearchParams(window.location.search);
+  const queryText = queryParams.get('text');
+  if(queryText !== null){
+    linkText.value = queryText;
+  }
+
+  const queryVideoId = queryParams.get('v');
+  if(queryVideoId && /^[a-zA-Z0-9_-]{11}$/.test(queryVideoId)){
+    const queryTime = queryParams.get('t') || queryParams.get('time') || queryParams.get('start');
+    inputUrl.value = `https://youtu.be/${queryVideoId}`;
+    if(queryTime) timeInput.value = queryTime;
+    convertBtn.click();
+  }
 </script>
 
 </body>

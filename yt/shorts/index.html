@@ -7,13 +7,15 @@
   <meta name="description" content="YouTube ShortsのURLまたは動画IDをMarkdown形式の共有リンクに変換します。">
   <meta name="keywords" content="YouTube Shorts, Markdown, リンク生成, 動画ID">
   <meta name="author" content="hamusata / hamuzon">
-  <link rel="canonical" href="https://text.hamusata.f5.si/yt/shorts/">
+  <link rel="canonical" href="https://yt.hamusata.f5.si/text/shorts">
   <meta property="og:title" content="YouTube Shorts Markdown リンク生成">
   <meta property="og:description" content="YouTube ShortsのURLまたは動画IDをMarkdown形式の共有リンクに変換します。">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="https://hamusata.f5.si/favicon.ico">
+  <meta property="og:url" content="https://yt.hamusata.f5.si/text/shorts">
+  <meta property="og:site_name" content="YouTube Markdown Link">
   <meta name="twitter:card" content="summary">
-  <link rel="icon" href="https://hamusata.f5.si/favicon.ico" type="image/x-icon">
+  <meta name="twitter:title" content="YouTube Shorts Markdown リンク生成">
+  <meta name="twitter:description" content="YouTube ShortsのURLまたは動画IDからMarkdown形式の共有リンクを生成します。">
   <link href="https://fonts.googleapis.com/css2?family=Potta+One&display=swap" rel="stylesheet">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -76,10 +78,9 @@
     .button-group {
       display: flex;
       flex-wrap: wrap;
+      justify-content: center;
       gap: 0.5rem;
     }
-
-    .button-group button { flex: 1; }
 
     #error {
       min-height: 1.25rem;
@@ -104,6 +105,7 @@
 
     <input id="linkText" type="text" placeholder="リンク文字列を入力 / Enter link text">
     <input id="inputUrl" type="text" placeholder="YouTube Shorts URLまたは動画ID">
+    <input id="timeInput" type="text" placeholder="再生開始時間 (例: 30 / t=30)">
 
     <div class="button-group">
       <button id="convertBtn" type="button">Markdownに変換 / Convert</button>
@@ -123,6 +125,7 @@
     const error = document.getElementById("error");
     const convertBtn = document.getElementById("convertBtn");
     const copyBtn = document.getElementById("copyBtn");
+    const timeInput = document.getElementById("timeInput");
 
     function getShortsVideoId(value) {
       const trimmed = value.trim();
@@ -159,6 +162,24 @@
       return null;
     }
 
+    function normalizeTime(value) {
+      return value.trim().replace(/^t=/i, "").trim();
+    }
+
+    function getShortsTime(value) {
+      try {
+        const url = new URL(value.trim());
+        return normalizeTime(
+          url.searchParams.get("t") ||
+          url.searchParams.get("time") ||
+          url.searchParams.get("start") ||
+          ""
+        );
+      } catch {
+        return "";
+      }
+    }
+
     convertBtn.addEventListener("click", () => {
       error.textContent = "";
       const text = linkText.value.trim() || "ショート動画";
@@ -171,7 +192,10 @@
         return;
       }
 
-      output.value = `[${text}](https://www.youtube.com/shorts/${videoId})`;
+      const manualTime = normalizeTime(timeInput.value);
+      const time = manualTime || getShortsTime(inputUrl.value);
+      const timeQuery = time ? `?t=${encodeURIComponent(time)}` : "";
+      output.value = `[${text}](https://www.youtube.com/shorts/${videoId}${timeQuery})`;
     });
 
     copyBtn.addEventListener("click", async () => {
@@ -199,6 +223,8 @@
     const queryVideoId = queryParams.get("v");
     if (queryVideoId && /^[a-zA-Z0-9_-]{11}$/.test(queryVideoId)) {
       inputUrl.value = queryVideoId;
+      const queryTime = queryParams.get("t") || queryParams.get("time") || queryParams.get("start");
+      if (queryTime) timeInput.value = queryTime;
       convertBtn.click();
     }
 
